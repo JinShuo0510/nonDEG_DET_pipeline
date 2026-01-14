@@ -592,7 +592,7 @@ docker logs <container_id>
 
 ## 📞 联系方式
 
-如有问题，请联系：jinshuo
+如有问题，可以提issue
 
 **Docker Hub:** https://hub.docker.com/r/kim0418/nondeg-det-pipeline
 
