@@ -1,0 +1,88 @@
+version: "3.9"
+
+# 完整分析流程的 Docker Compose 配置
+# 使用方法: docker compose -f docker-compose-pipeline.yml up
+
+services:
+  # 1. 基因层面计数
+  gene-counts:
+    image: kim0418/nondeg-det-pipeline:latest
+    container_name: nondeg-gene-counts
+    volumes:
+      - /your/data:/data  # 修改为你的数据路径
+    command: >
+      bash /pipeline/featurecounts_baseongene.sh
+      -b /data/align_all
+      -c /data/samples.csv
+      -g /data/Genome
+      -o /data/FeatureCounts_gene
+      -t 12
+      -p 4
+
+  # 2. 转录本层面计数
+  transcript-counts:
+    image: kim0418/nondeg-det-pipeline:latest
+    container_name: nondeg-transcript-counts
+    volumes:
+      - /your/data:/data  # 修改为你的数据路径
+    command: >
+      bash /pipeline/featurecounts_baseontran.sh
+      -b /data/align_all
+      -c /data/samples.csv
+      -g /data/Genome
+      -o /data/FeatureCounts_tx
+      -t 12
+      -p 4
+
+  # 3. 合并基因计数
+  combine-gene:
+    image: kim0418/nondeg-det-pipeline:latest
+    container_name: nondeg-combine-gene
+    volumes:
+      - /your/data:/data  # 修改为你的数据路径
+    depends_on:
+      gene-counts:
+        condition: service_completed_successfully
+    command: >
+      python3 /pipeline/generate_combined_tables_gene.py
+      -m /data/samples.csv
+      -i /data/FeatureCounts_gene
+      -o /data/combined_counts/gene
+
+  # 4. 合并转录本计数
+  combine-transcript:
+    image: kim0418/nondeg-det-pipeline:latest
+    container_name: nondeg-combine-transcript
+    volumes:
+      - /your/data:/data  # 修改为你的数据路径
+    depends_on:
+      transcript-counts:
+        condition: service_completed_successfully
+    command: >
+      python3 /pipeline/generate_combined_tables_tran.py
+      -m /data/samples.csv
+      -i /data/FeatureCounts_tx
+      -o /data/combined_counts/tx
+
+  # 5. DTU 分析
+  dtu-analysis:
+    image: kim0418/nondeg-det-pipeline:latest
+    container_name: nondeg-dtu-analysis
+    volumes:
+      - /your/data:/data  # 修改为你的数据路径
+    depends_on:
+      combine-gene:
+        condition: service_completed_successfully
+      combine-transcript:
+        condition: service_completed_successfully
+    command: >
+      Rscript /pipeline/analyse_DET_fifo_high_threshold_addpair_groupmean_cpm.R
+      -s Bombyx_mori
+      --gtf-dir /data/Genome
+      --gene-dir /data/combined_counts/gene
+      --tx-dir /data/combined_counts/tx
+      -m /data/samples.csv
+      -o /data/DTU_results
+      --fdr 0.05
+      --logfc 1
+      -w 4

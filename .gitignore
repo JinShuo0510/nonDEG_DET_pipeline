@@ -1,0 +1,16 @@
+# 不上传数据和中间结果
+FeatureCounts_*/
+combined_counts/
+DTU_results/
+devDTU_results/
+*.log
+*.tsv
+*.csv
+
+# Python
+__pycache__/
+*.pyc
+
+# R
+*.RData
+*.rds
